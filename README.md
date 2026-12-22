@@ -1,2 +1,148 @@
-# pastpaper-tracker
-Notion-style single-user past paper tracker — Flask + SQLite + vanilla JS
+# Past Paper Tracker
+
+一个单用户的 Notion 风格 Past Paper Tracker：用来按单元、考季、卷别、分数和批改状态记录刷过的试卷。后端是 Flask + SQLite，前端是原生 HTML / CSS / JavaScript，无需 Node 构建。
+
+这是我为自己准备 IAL / EDX 等考试时写的小工具：EDX 大表查看全部试卷，S1 / M1 / D1 / FP3 小表按单元查看；手机上也能用。
+
+> 我的私人实例：<https://shuibuxing.com.cn/private/>（单用户，需登录；不开放注册）
+
+![Past Paper Tracker，浅色主题（演示数据）](docs/screenshots/tracker-light.png)
+
+![Past Paper Tracker，深色主题（演示数据）](docs/screenshots/tracker-dark.png)
+
+> 截图里的 7 条记录是在临时数据库中生成的演示数据，不是线上数据。
+
+## 功能
+
+- **多张表**：`EDX` 大表（全部单元）以及 `S1`、`M1`、`D1`、`FP3` 四个默认单元表，可以在侧边栏新建自己的小表；
+- **字段**：
+  - 单元
+  - 年份：2022–2027
+  - 月份：`01 · Jan`（蓝）/ `06 · Jun`（绿）/ `10 · Oct`（紫）
+  - 卷别：`全球卷 · Global` / `A卷（国内卷）`
+  - 分数（自由文本，例如 `68/75`）
+  - 完成日期（`YYYY-MM-DD`）
+  - Status
+  - 备注
+- **Status 流程**：`待完成 · Pending`（新行默认）→ `待批改 · To be marked` → `批改中 · Marking` → `待修正 · Under review` → `已修正 · Corrected` → `已完成 · Done`；
+- **表格内直接编辑**：年份、月份、卷别、分数、完成日期、Status 都在行内修改，失焦或回车自动保存；
+- **详情抽屉**：点行右侧的铅笔，或点备注单元，打开抽屉编辑长备注、状态、分数、日期等；
+- **删除**：行右侧垃圾桶按钮 / 抽屉里的删除按钮，都有确认；
+- **列表操作**：按年份 / 月份 / 备注搜索、按 Status 筛选、按考季排序；
+- **进度条**：每个单元的已完成 / 总数进度；
+- **主题**：浅色 / 深色一键切换，选择保存到 `localStorage`（`frc-tracker-theme`）；
+- **响应式**：窄屏有顶部导航和可展开的侧边栏。
+
+## 技术栈
+
+- Python 3.12 / Flask 3 / Gunicorn 20
+- SQLite（单文件，WAL）
+- 原生 HTML + CSS + JavaScript，无第三方前端依赖、无打包步骤
+
+## 本地运行
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+# 第一次：创建数据库并设置访问密码（密码从 stdin 读取，至少 8 位）
+python3 app.py set-password
+
+# 本地直接用 HTTP 开发时，需要把 Cookie 改成非 Secure、根路径
+PRIVATE_COOKIE_SECURE=0 PRIVATE_COOKIE_PATH=/ PRIVATE_DATA_DIR=./data \
+  gunicorn --workers 1 --threads 4 --bind 127.0.0.1:8000 app:app
+```
+
+然后打开 <http://127.0.0.1:8000/>。
+
+Windows PowerShell 里等价的环境变量写法是：
+
+```powershell
+$env:PRIVATE_COOKIE_SECURE = "0"
+$env:PRIVATE_COOKIE_PATH = "/"
+$env:PRIVATE_DATA_DIR = "./data"
+gunicorn --workers 1 --threads 4 --bind 127.0.0.1:8000 app:app
+```
+
+### 生产部署示例（Caddy + HTTPS）
+
+生产默认值假设应用挂在 `/private/` 路径下，并且前面有 HTTPS：
+
+```caddyfile
+example.com {
+    redir /private /private/ 302
+
+    handle_path /private/* {
+        reverse_proxy 127.0.0.1:8000
+    }
+}
+```
+
+Cookie 默认 `Secure; HttpOnly; SameSite=Lax; Path=/private`。Caddy 会自动为域名申请 / 续期证书。`pastpaper-tracker.service` 是一个 systemd 单元示例（Gunicorn，127.0.0.1:8000，SQLite 数据在 `data/`）；路径按你的服务器改。
+
+### 配置项
+
+| 环境变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `PRIVATE_DATA_DIR` | `./data` | SQLite、会话密钥的存放目录；首次运行会创建 |
+| `PRIVATE_COOKIE_SECURE` | `1` | 是否给会话 Cookie 加 `Secure`；本地纯 HTTP 开发时设为 `0` |
+| `PRIVATE_COOKIE_PATH` | `/private` | 会话 Cookie 的 Path；本地直接跑在根路径时设为 `/` |
+
+首次运行 `set-password` 后，密码只以加盐哈希存在数据库里；`data/secret_key`、数据库和备份都不会进入仓库。
+
+## 测试
+
+```bash
+# 本地 API / 校验 / 认证 / CSRF / 迁移测试（无需线上环境）
+python3 tests/test_private_app.py
+python3 tests/test_migration.py
+```
+
+UI 冒烟测试用 Playwright 驱动本机 Edge，默认访问本地 `http://127.0.0.1:8080/private/`；可以覆盖：
+
+```bash
+pip install playwright
+export PRIVATE_TEST_PASSWORD='your-local-test-password'
+python3 tests/ui_check.py
+
+# 例如自己的 HTTPS 实例
+PRIVATE_TEST_BASE='https://example.com/private/' PRIVATE_TEST_PASSWORD='...' python3 tests/ui_check.py
+```
+
+`tests/ui_check.py` 会通过真实 UI 新建并在最后删除一条测试记录，请只在自己拥有、且同意写入测试数据的实例上运行；密码只从环境变量读取，不写入仓库。测试截图写到 `tests/shots/`（已在 `.gitignore` 中）。
+
+## 安全与隐私
+
+- 单用户密码登录，密码哈希（Werkzeug `generate_password_hash`），不存明文；
+- 登录失败限流：同一 IP 5 分钟内最多 5 次失败；
+- 所有修改请求需要登录 Cookie + `X-CSRF-Token` 双重校验；
+- 修改密码会递增 `auth_version`，使所有旧会话失效（`set-password` 也会）；
+- 会话 Cookie：`HttpOnly`、`SameSite=Lax`、生产默认 `Secure`；
+- 响应带 CSP、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`；
+- 请求体上限 128 KB，SQLite 用参数化查询，更新做字段白名单校验；
+- 旧版数据库（带 `title` 字段和旧 `status` CHECK 约束）启动时自动迁移，且不修改密码 / `auth_version`。
+
+## 项目结构
+
+```text
+.
+├─ app.py                       # Flask 路由、认证、SQLite schema / 迁移
+├─ templates/index.html
+├─ static/
+│  ├─ app.js                    # 前端状态、API 调用、行内编辑、抽屉、弹窗
+│  ├─ style.css / dark.css      # 浅色 / 深色主题
+│  ├─ theme.js
+│  └─ favicon.svg
+├─ requirements.txt
+├─ pastpaper-tracker.service    # systemd 示例
+├─ tests/test_private_app.py    # API / 校验 / CSRF 测试
+├─ tests/test_migration.py      # 旧库迁移测试
+├─ tests/ui_check.py            # Playwright UI 冒烟测试
+├─ docs/screenshots/
+└─ LICENSE
+```
+
+## License
+
+[MIT](LICENSE) © 2026 Chyyshuai
