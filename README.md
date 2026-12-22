@@ -6,11 +6,11 @@
 
 > 我的私人实例：<https://shuibuxing.com.cn/private/>（单用户，需登录；不开放注册）
 
-![Past Paper Tracker，浅色主题（演示数据）](docs/screenshots/tracker-light.png)
+![点击表头列筛选，支持状态、年份、月份等多选组合（演示数据）](docs/screenshots/tracker-status-filter.png)
 
-![Past Paper Tracker，深色主题（演示数据）](docs/screenshots/tracker-dark.png)
+![单元目标与自动进度（演示数据）](docs/screenshots/tracker-unit-goal.png)
 
-> 截图里的 7 条记录是在临时数据库中生成的演示数据，不是线上数据。
+> 截图里的记录是在临时数据库中生成的演示数据，不是线上数据。
 
 ## 功能
 
@@ -28,8 +28,12 @@
 - **表格内直接编辑**：年份、月份、卷别、分数、完成日期、Status 都在行内修改，失焦或回车自动保存；
 - **详情抽屉**：点行右侧的铅笔，或点备注单元，打开抽屉编辑长备注、状态、分数、日期等；
 - **删除**：行右侧垃圾桶按钮 / 抽屉里的删除按钮，都有确认；
-- **列表操作**：按年份 / 月份 / 备注搜索、按 Status 筛选、按考季排序；
-- **进度条**：每个单元的已完成 / 总数进度；
+- **点击表头列筛选**：单元、年份、月份、卷别、分数、完成日期、Status、备注都可以点击列标题打开筛选面板；同一列可多选（任一满足），不同列之间同时满足；选项旁带数量；完成日期还支持 `从 / 到` 日期范围；筛选后的结果可用“导出 CSV”下载（UTF-8 BOM，Excel 可直接打开）；
+- **筛选状态总可见**：已选筛选会显示为可点击移除的 chips，并有一个“清除全部”；旧的工具栏 Status 下拉已整合进表头筛选；
+- **每个单元的目标**：点开任意单元 →「设定目标」，可选择起止年份、可选的月份 / 卷别、以及可选的目标份数。**留空目标份数时**，范围内已录入的试卷全部算作目标（之后新增的也会计入）；填了目标份数则按固定目标算；
+- **目标进度自动更新**：只有 Status 为 `已完成 · Done` 的试卷计入“已完成”，其余状态都是未完成；改变任意一行的 Status 后，进度条和百分比立即重算；顶部还会显示所有已设目标单元的总进度；目标达成时卡片变为绿色「已完成」样式；
+- **目标管理**：`PUT /api/units/<id>/goal` 保存 / 修改，`DELETE /api/units/<id>/goal` 清除；迁移会新建 `unit_goals` 表，不改已有数据或登录设置；
+- **列表操作**：按年份 / 月份 / 备注等关键词搜索、按考季 / 最近修改 / 最近添加排序；
 - **主题**：浅色 / 深色一键切换，选择保存到 `localStorage`（`frc-tracker-theme`）；
 - **响应式**：窄屏有顶部导航和可展开的侧边栏。
 
@@ -97,6 +101,10 @@ Cookie 默认 `Secure; HttpOnly; SameSite=Lax; Path=/private`。Caddy 会自动�
 # 本地 API / 校验 / 认证 / CSRF / 迁移测试（无需线上环境）
 python3 tests/test_private_app.py
 python3 tests/test_migration.py
+python3 tests/test_tracker_goals.py
+
+# 临时数据库 + 本地服务的 Playwright E2E：列筛选、目标设定 / 进度 / 清除（不碰线上）
+python3 tests/ui_check_tracker_filters.py
 ```
 
 UI 冒烟测试用 Playwright 驱动本机 Edge，默认访问本地 `http://127.0.0.1:8080/private/`；可以覆盖：
@@ -138,6 +146,8 @@ PRIVATE_TEST_BASE='https://example.com/private/' PRIVATE_TEST_PASSWORD='...' pyt
 ├─ pastpaper-tracker.service    # systemd 示例
 ├─ tests/test_private_app.py    # API / 校验 / CSRF 测试
 ├─ tests/test_migration.py      # 旧库迁移测试
+├─ tests/test_tracker_goals.py  # 单元目标 API / 范围 / 自动与固定目标 / 进度
+├─ tests/ui_check_tracker_filters.py # 列筛选 + 目标 UI 的临时库 E2E
 ├─ tests/ui_check.py            # Playwright UI 冒烟测试
 ├─ docs/screenshots/
 └─ LICENSE

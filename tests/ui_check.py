@@ -173,7 +173,7 @@ with sync_playwright() as p:
     page.locator(".dialog [data-action='close-modal']").click()
     page.wait_for_function("() => !document.querySelector('#unit-name-input')")
 
-    # back to EDX overview: search and status filter work, test row is filtered out
+    # back to EDX overview: search and status header filter work, test row is filtered out
     page.click("a.nav-item[href='#/edx']")
     page.wait_for_function("() => document.querySelector('.page-title')?.textContent === 'EDX'")
     page.fill("#search-input", "zzzz-no-match")
@@ -181,10 +181,12 @@ with sync_playwright() as p:
     assert "没有符合条件的试卷" in page.locator("#table-shell").inner_text()
     page.click("[data-action='clear-filters']")
     page.wait_for_selector(".db-table")
-    page.select_option("#status-filter", "finished")
+    page.click('[data-action="column-filter"][data-col="status"]')
+    page.wait_for_selector('.filter-panel[data-filter-panel="status"]')
+    page.check('input[data-filter-option="status"][value="finished"]')
     page.wait_for_timeout(200)
     assert page.locator(f'tr[data-row-id="{pid}"]').count() == 0
-    page.select_option("#status-filter", "all")
+    page.click(".filter-clear-all")
     page.wait_for_selector(f'tr[data-row-id="{pid}"]')
 
     # delete ONLY the test row with the new one-click row trash button + confirm dialog
