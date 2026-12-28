@@ -10,6 +10,8 @@
 
 ![单元目标与自动进度（演示数据）](docs/screenshots/tracker-unit-goal.png)
 
+![每日学习计划与考试倒计时（演示数据）](docs/screenshots/tracker-study-planner.png)
+
 > 截图里的记录是在临时数据库中生成的演示数据，不是线上数据。
 
 ## 功能
@@ -33,6 +35,7 @@
 - **每个单元的目标**：点开任意单元 →「设定目标」，可选择起止年份、可选的月份 / 卷别、以及可选的目标份数。**留空目标份数时**，范围内已录入的试卷全部算作目标（之后新增的也会计入）；填了目标份数则按固定目标算；
 - **目标进度自动更新**：只有 Status 为 `已完成 · Done` 的试卷计入“已完成”，其余状态都是未完成；改变任意一行的 Status 后，进度条和百分比立即重算；顶部还会显示所有已设目标单元的总进度；目标达成时卡片变为绿色「已完成」样式；
 - **目标管理**：`PUT /api/units/<id>/goal` 保存 / 修改，`DELETE /api/units/<id>/goal` 清除；迁移会新建 `unit_goals` 表，不改已有数据或登录设置；
+- **每日学习计划**：EDX 顶部会按每门考试日期和每周可用时间，自动计算今天该刷哪些卷子（默认统计 2023 年及以后，包含全球卷 / A卷）；任务按考试先后和每个单元剩余数量均衡分配到考前，考试日不排新卷。计划里可以一键「完成」，也可以照常改表格的 Status —— 进度变化后会立刻重新排计划；每天 20:00 后显示下一天。右上角「计划设置」可以改考试日期、每周可用分钟、每份预计时长和统计起始年份；设置 API 为 `PUT /api/study-plan`，保存在 `settings.study_plan` JSON 中；
 - **列表操作**：按年份 / 月份 / 备注等关键词搜索、按考季 / 最近修改 / 最近添加排序；
 - **主题**：浅色 / 深色一键切换，选择保存到 `localStorage`（`frc-tracker-theme`）；
 - **响应式**：窄屏有顶部导航和可展开的侧边栏。
@@ -102,9 +105,13 @@ Cookie 默认 `Secure; HttpOnly; SameSite=Lax; Path=/private`。Caddy 会自动�
 python3 tests/test_private_app.py
 python3 tests/test_migration.py
 python3 tests/test_tracker_goals.py
+python3 tests/test_tracker_plan.py
 
 # 临时数据库 + 本地服务的 Playwright E2E：列筛选、目标设定 / 进度 / 清除（不碰线上）
 python3 tests/ui_check_tracker_filters.py
+
+# 学习计划 E2E：临时库 + 假时钟，配置考试日期 / 课表后用 52 份卷子检查自动排程、完成与实时重排
+python3 tests/ui_check_tracker_planner.py
 ```
 
 UI 冒烟测试用 Playwright 驱动本机 Edge，默认访问本地 `http://127.0.0.1:8080/private/`；可以覆盖：
@@ -147,7 +154,9 @@ PRIVATE_TEST_BASE='https://example.com/private/' PRIVATE_TEST_PASSWORD='...' pyt
 ├─ tests/test_private_app.py    # API / 校验 / CSRF 测试
 ├─ tests/test_migration.py      # 旧库迁移测试
 ├─ tests/test_tracker_goals.py  # 单元目标 API / 范围 / 自动与固定目标 / 进度
+├─ tests/test_tracker_plan.py   # 学习计划设置 API / 校验
 ├─ tests/ui_check_tracker_filters.py # 列筛选 + 目标 UI 的临时库 E2E
+├─ tests/ui_check_tracker_planner.py # 每日计划 UI 的临时库 E2E
 ├─ tests/ui_check.py            # Playwright UI 冒烟测试
 ├─ docs/screenshots/
 └─ LICENSE
